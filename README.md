@@ -31,7 +31,7 @@ An AI-powered plant leaf disease recognition application built with TensorFlow/K
 
 Download the pre-trained Keras model and place it in the `models/` directory:
 
-1. **Download the model** from [Google Drive]([https://drive.google.com/file/d/1Ond7UzrNOfdAXWedjlZr2sDXYU6MRBuj/view?usp=sharing])
+1. **Download the model** from [Google Drive](https://drive.google.com/file/d/1Ond7UzrNOfdAXWedjlZr2sDXYU6MRBuj/view?usp=sharing).
 2. **Create the `models` folder** in the project root (if it does not exist):
    ```bash
    mkdir models
