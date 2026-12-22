@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="{{ t['meta_description'] }}">
+  <title>{{ t['app_title'] }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='images/logo.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=3">
+</head>
+<body>
+  <div class="shimmer-strip" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{{ url_for('home') }}">
+        <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" width="28" height="28" class="brand-logo">
+        <span class="brand-name">AgroVision AI</span>
+      </a>
+      
+      <div class="header-meta">
+        <span class="meta-pill" data-i18n="header_badge">{{ t['header_badge'] }}</span>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button
+            type="button"
+            class="lang-btn {% if lang == 'en' %}is-active{% endif %}"
+            data-lang="en"
+            aria-pressed="{{ 'true' if lang == 'en' else 'false' }}"
+          >EN</button>
+          <button
+            type="button"
+            class="lang-btn {% if lang == 'hi' %}is-active{% endif %}"
+            data-lang="hi"
+            aria-pressed="{{ 'true' if lang == 'hi' else 'false' }}"
+          >हिन्दी</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+
+
+  <main class="main-content">
+    <div class="container workspace">
+      <section class="university-banner" aria-label="University">
+        <img
+          src="{{ url_for('static', filename='images/jncu_logo.jpg') }}"
+          alt="Jananayak Chandrashekhar University logo"
+          class="university-logo"
+          width="76"
+          height="76"
+        >
+        <h1 class="university-name">Jananayak Chandrashekhar University, Ballia</h1>
+      </section>
+
+      <section class="hero {% if result %}hero--compact{% endif %}" id="heroSection">
+        <p class="eyebrow" data-i18n="eyebrow">{{ t['eyebrow'] }}</p>
+        <h1 class="hero-title" data-i18n="hero_title">{{ t['hero_title'] }}</h1>
+        <p class="hero-subtitle" data-i18n="hero_subtitle">{{ t['hero_subtitle'] }}</p>
+      </section>
+
+      <section class="alert-banner" id="serverErrorBanner" role="alert" {% if not error_message %}hidden{% endif %}>
+        <p class="alert-banner-text" id="serverErrorText">{{ error_message or '' }}</p>
+      </section>
+
+      {% set active_pred = formatted if (result and formatted) else none %}
+      <section class="card result-card loading-card" id="loadingCard" aria-live="polite" hidden>
+        <div class="loading-head">
+          <span class="loading-spinner" aria-hidden="true"></span>
+          <div class="loading-copy">
+            <p class="loading-title" data-i18n="loading_title">{{ t['loading_title'] }}</p>
+            <p class="loading-step" id="loadingStep" data-i18n="loading_step_1">{{ t['loading_step_1'] }}</p>
+          </div>
+        </div>
+        <div class="loading-progress" aria-hidden="true"><span class="loading-progress-bar"></span></div>
+        <div class="result-grid">
+          <div class="result-media skeleton-media shimmer-block" aria-hidden="true"></div>
+          <div class="result-body" aria-hidden="true">
+            <div class="skeleton-tags">
+              <span class="skeleton-pill shimmer-block"></span>
+              <span class="skeleton-pill skeleton-pill--short shimmer-block"></span>
+            </div>
+            <span class="skeleton-line skeleton-line--title shimmer-block"></span>
+            <span class="skeleton-line skeleton-line--full shimmer-block"></span>
+            <span class="skeleton-line skeleton-line--long shimmer-block"></span>
+            <span class="skeleton-line skeleton-line--medium shimmer-block"></span>
+            <span class="skeleton-line skeleton-line--full shimmer-block"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card result-card" id="resultCard" aria-live="polite" {% if not active_pred %}hidden{% endif %}>
+        <div class="result-grid">
+          <div class="result-media">
+            <img
+              src="{{ imagepath if active_pred else '' }}"
+              alt="Uploaded {{ active_pred['plant'] if active_pred else '' }} leaf"
+              class="result-image"
+              id="resultImage"
+            >
+          </div>
+
+          <div class="result-body">
+            <div class="result-header">
+              <span
+                class="status-badge status-badge--{{ active_pred['status'] if active_pred else 'neutral' }}"
+                id="resultStatusBadge"
+              >
+                <span class="status-dot" aria-hidden="true"></span>
+                <span id="resultStatusLabel">{{ active_pred['status_label'] if active_pred else '' }}</span>
+              </span>
+              <span class="crop-tag" id="resultPlant">{{ active_pred['plant'] if active_pred else '' }}</span>
+              <span
+                class="crop-tag"
+                id="resultConfidence"
+                {% if not (active_pred and active_pred['confidence'] is not none) %}hidden{% endif %}
+              >{% if active_pred and active_pred['confidence'] is not none %}{{ active_pred['confidence'] }}{{ t['confidence_suffix'] }}{% endif %}</span>
+            </div>
+
+            <h2 class="result-title" id="resultCondition">{{ active_pred['condition'] if active_pred else '' }}</h2>
+
+            <div class="result-details">
+              <div class="detail-block">
+                <h3 class="detail-label" data-i18n="cause_label">{{ t['cause_label'] }}</h3>
+                <p class="detail-text" id="resultCause">{{ active_pred['cause'] if active_pred else '' }}</p>
+              </div>
+              <div class="detail-block">
+                <h3 class="detail-label" data-i18n="cure_label">{{ t['cure_label'] }}</h3>
+                <p class="detail-text" id="resultCure">{{ active_pred['cure'] if active_pred else '' }}</p>
+              </div>
+            </div>
+
+            <div class="reference-check" id="referenceCheck" data-verdict="{{ reference.verdict if reference else 'review' }}">
+              <div class="reference-head">
+                <h3 class="reference-title" data-i18n="ref_title">{{ t['ref_title'] }}</h3>
+                <span class="reference-verdict" id="referenceVerdict">{{ reference.verdict_label if reference else '' }}</span>
+              </div>
+              <div class="reference-grid">
+                <div class="reference-item">
+                  <span class="reference-item-label" data-i18n="ref_actual_label">{{ t['ref_actual_label'] }}</span>
+                  <span class="reference-item-value" id="referenceActual">{{ reference.actual_condition if reference else '' }}</span>
+                  <span class="reference-item-sub" id="referenceActualPlant">{{ reference.actual_plant if reference else '' }}</span>
+                </div>
+                <div class="reference-item reference-item--predicted">
+                  <span class="reference-item-label" data-i18n="ref_predicted_label">{{ t['ref_predicted_label'] }}</span>
+                  <span class="reference-item-value" id="referencePredicted">{{ reference.predicted_condition if reference else '' }}</span>
+                  <span class="reference-item-sub" id="referencePredictedPlant">{{ reference.predicted_plant if reference else '' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="result-actions">
+              <a href="#upload-section" class="btn btn-secondary" id="scanAnotherBtn" data-i18n="scan_another_btn">{{ t['scan_another_btn'] }}</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card upload-card" id="upload-section">
+        <form id="uploadForm" action="/upload/" method="POST" enctype="multipart/form-data" class="upload-form">
+          <input type="hidden" name="lang" id="langInput" value="{{ lang }}">
+
+          <div class="upload-header">
+            <h2 class="section-title" id="uploadTitle" data-i18n="{% if result %}upload_title_another{% else %}upload_title{% endif %}">
+              {% if result %}{{ t['upload_title_another'] }}{% else %}{{ t['upload_title'] }}{% endif %}
+            </h2>
+            <p class="section-hint" data-i18n="upload_hint">{{ t['upload_hint'] }}</p>
+          </div>
+
+          <div class="dropzone" id="dropzone">
+            <input
+              type="file"
+              id="fileInput"
+              name="img"
+              accept="image/png, image/jpeg"
+              class="dropzone-input"
+              aria-label="Upload leaf image"
+              required
+            >
+
+            <div class="dropzone-empty" id="dropzoneEmpty">
+              <div class="dropzone-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </div>
+              <p class="dropzone-prompt">
+                <span class="dropzone-link" data-i18n="dropzone_link">{{ t['dropzone_link'] }}</span>
+                <span data-i18n="dropzone_or">{{ t['dropzone_or'] }}</span>
+              </p>
+              <p class="dropzone-formats" data-i18n="dropzone_formats">{{ t['dropzone_formats'] }}</p>
+            </div>
+
+            <div class="dropzone-preview" id="dropzonePreview" hidden>
+              <img src="" alt="Selected leaf preview" id="previewImage" class="preview-thumb">
+              <div class="preview-meta">
+                <span class="preview-name" id="fileName">leaf.jpg</span>
+                <span class="preview-size" id="fileSize">0 KB</span>
+              </div>
+              <button type="button" class="btn-clear" id="clearFileBtn" data-i18n="remove" aria-label="Remove selected image">
+                {{ t['remove'] }}
+              </button>
+            </div>
+          </div>
+
+          <p class="form-error" id="formError" role="alert" hidden></p>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="submitBtn">
+              <span class="btn-spinner" id="btnSpinner" aria-hidden="true" hidden></span>
+              <span id="btnLabel" data-i18n="analyze_btn">{{ t['analyze_btn'] }}</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="crops-section" aria-label="Supported crops">
+        <div class="crops-header">
+          <h2 class="crops-title" data-i18n="crops_title">{{ t['crops_title'] }}</h2>
+          <span class="crops-count" data-i18n="crops_count">{{ t['crops_count'] }}</span>
+        </div>
+        <ul class="crops-list" id="cropsList">
+          {% for crop in crops %}
+          <li>{{ crop }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-authors">
+      <div class="author-card">
+        <span class="author-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"/>
+            <polyline points="8 6 2 12 8 18"/>
+          </svg>
+        </span>
+        <div class="author-info">
+          <span class="author-role" data-i18n="footer_coded_by">{{ t['footer_coded_by'] }}</span>
+          <span class="author-name" data-i18n="footer_coded_name">{{ t['footer_coded_name'] }}</span>
+        </div>
+      </div>
+      <div class="author-card">
+        <span class="author-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10 12 5 2 10l10 5 10-5z"/>
+            <path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>
+          </svg>
+        </span>
+        <div class="author-info">
+          <span class="author-role" data-i18n="footer_guided_by">{{ t['footer_guided_by'] }}</span>
+          <span class="author-name" data-i18n="footer_guided_name">{{ t['footer_guided_name'] }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="container footer-inner">
+      <span data-i18n="footer_brand">{{ t['footer_brand'] }}</span>
+      <span data-i18n="footer_tip">{{ t['footer_tip'] }}</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const I18N_BUNDLE = {{ i18n_bundle | tojson }};
+      let predictionBundle = {{ prediction_bundle | tojson }};
+      let currentLang = {{ lang | tojson }};
+      let isSubmitting = false;
+
+      const heroSection = document.getElementById('heroSection');
+      const serverErrorBanner = document.getElementById('serverErrorBanner');
+      const serverErrorText = document.getElementById('serverErrorText');
+      const resultCard = document.getElementById('resultCard');
+      const resultImage = document.getElementById('resultImage');
+      const resultStatusBadge = document.getElementById('resultStatusBadge');
+      const resultStatusLabel = document.getElementById('resultStatusLabel');
+      const resultPlant = document.getElementById('resultPlant');
+      const resultConfidence = document.getElementById('resultConfidence');
+      const resultCondition = document.getElementById('resultCondition');
+      const resultCause = document.getElementById('resultCause');
+      const resultCure = document.getElementById('resultCure');
+      const uploadTitle = document.getElementById('uploadTitle');
+      const loadingCard = document.getElementById('loadingCard');
+      const loadingStep = document.getElementById('loadingStep');
+      const referenceCheck = document.getElementById('referenceCheck');
+      const referenceVerdict = document.getElementById('referenceVerdict');
+      const referenceActual = document.getElementById('referenceActual');
+      const referenceActualPlant = document.getElementById('referenceActualPlant');
+      const referencePredicted = document.getElementById('referencePredicted');
+      const referencePredictedPlant = document.getElementById('referencePredictedPlant');
+
+      const MIN_LOADING_MS = 2800;
+      const LOADING_STEPS = ['loading_step_1', 'loading_step_2', 'loading_step_3', 'loading_step_4'];
+      let loadingStepTimer = null;
+
+      const form = document.getElementById('uploadForm');
+      form.noValidate = true;
+
+      const langInput = document.getElementById('langInput');
+      const langButtons = document.querySelectorAll('.lang-btn');
+      const cropsList = document.getElementById('cropsList');
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('fileInput');
+      const emptyState = document.getElementById('dropzoneEmpty');
+      const previewState = document.getElementById('dropzonePreview');
+      const previewImage = document.getElementById('previewImage');
+      const fileNameEl = document.getElementById('fileName');
+      const fileSizeEl = document.getElementById('fileSize');
+      const clearBtn = document.getElementById('clearFileBtn');
+      const formError = document.getElementById('formError');
+      const submitBtn = document.getElementById('submitBtn');
+      const btnSpinner = document.getElementById('btnSpinner');
+      const btnLabel = document.getElementById('btnLabel');
+      const scanAnotherBtn = document.getElementById('scanAnotherBtn');
+
+      let previewObjectUrl = null;
+      let activeErrorKey = null;
+      let selectedBlob = null;
+      let selectedFileName = 'leaf.jpg';
+      let pendingReadPromise = null;
+
+      function getStrings() {
+        return (I18N_BUNDLE[currentLang] || I18N_BUNDLE.en).strings;
+      }
+
+      function renderPredictionInLang(langCode) {
+        if (!predictionBundle || !predictionBundle[langCode]) return;
+        const strings = (I18N_BUNDLE[langCode] || I18N_BUNDLE.en).strings;
+        const pred = predictionBundle[langCode];
+
+        resultStatusBadge.className = 'status-badge status-badge--' + pred.status;
+        resultStatusLabel.textContent = pred.status_label;
+        resultPlant.textContent = pred.plant;
+        resultImage.alt = 'Uploaded ' + pred.plant + ' leaf';
+
+        if (pred.confidence !== null && pred.confidence !== undefined) {
+          resultConfidence.textContent = pred.confidence + strings.confidence_suffix;
+          resultConfidence.hidden = false;
+        } else {
+          resultConfidence.hidden = true;
+        }
+
+        resultCondition.textContent = pred.condition;
+        resultCause.textContent = pred.cause;
+        resultCure.textContent = pred.cure;
+
+        const ref = pred.reference;
+        if (ref && referenceCheck) {
+          referenceCheck.dataset.verdict = ref.verdict;
+          referenceVerdict.textContent = ref.verdict_label;
+          referenceActual.textContent = ref.actual_condition;
+          referenceActualPlant.textContent = ref.actual_plant || '';
+          referencePredicted.textContent = ref.predicted_condition;
+          referencePredictedPlant.textContent = ref.predicted_plant || '';
+        }
+      }
+
+      function startLoading() {
+        resultCard.hidden = true;
+        loadingCard.hidden = false;
+        heroSection.classList.add('hero--compact');
+        let stepIndex = 0;
+        loadingStep.dataset.i18n = LOADING_STEPS[0];
+        loadingStep.textContent = getStrings()[LOADING_STEPS[0]];
+        if (loadingStepTimer) clearInterval(loadingStepTimer);
+        loadingStepTimer = setInterval(function () {
+          stepIndex = Math.min(stepIndex + 1, LOADING_STEPS.length - 1);
+          const key = LOADING_STEPS[stepIndex];
+          loadingStep.dataset.i18n = key;
+          loadingStep.textContent = getStrings()[key] || key;
+        }, 700);
+        loadingCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function stopLoading() {
+        if (loadingStepTimer) {
+          clearInterval(loadingStepTimer);
+          loadingStepTimer = null;
+        }
+        loadingCard.hidden = true;
+      }
+
+      function applyLanguage(newLang, persist) {
+        if (!I18N_BUNDLE[newLang]) return;
+        currentLang = newLang;
+        const bundle = I18N_BUNDLE[newLang];
+        const strings = bundle.strings;
+
+        document.documentElement.lang = newLang;
+        document.title = strings.app_title;
+        langInput.value = newLang;
+
+        langButtons.forEach(function (btn) {
+          const active = btn.dataset.lang === newLang;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          const key = el.dataset.i18n;
+          if (key === 'analyze_btn' && isSubmitting) return;
+          if (strings[key] !== undefined) {
+            el.textContent = strings[key];
+          }
+        });
+
+        if (isSubmitting) {
+          btnLabel.textContent = strings.analyzing_btn;
+        }
+
+        if (cropsList && Array.isArray(bundle.crops)) {
+          cropsList.innerHTML = '';
+          bundle.crops.forEach(function (crop) {
+            const li = document.createElement('li');
+            li.textContent = crop;
+            cropsList.appendChild(li);
+          });
+        }
+
+        if (activeErrorKey && !formError.hidden && strings[activeErrorKey]) {
+          formError.textContent = strings[activeErrorKey];
+        }
+
+        renderPredictionInLang(newLang);
+
+        if (persist) {
+          fetch('/lang/' + encodeURIComponent(newLang), {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'fetch' }
+          }).catch(function () {});
+        }
+      }
+
+      langButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyLanguage(btn.dataset.lang, true);
+        });
+      });
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      function showError(key) {
+        activeErrorKey = key;
+        formError.textContent = getStrings()[key] || key;
+        formError.hidden = false;
+      }
+
+      function showCustomError(message) {
+        activeErrorKey = null;
+        formError.textContent = message;
+        formError.hidden = false;
+      }
+
+      function clearError() {
+        activeErrorKey = null;
+        formError.textContent = '';
+        formError.hidden = true;
+      }
+
+      function resetSelection() {
+        if (previewObjectUrl) {
+          URL.revokeObjectURL(previewObjectUrl);
+          previewObjectUrl = null;
+        }
+        selectedBlob = null;
+        selectedFileName = 'leaf.jpg';
+        pendingReadPromise = null;
+        fileInput.value = '';
+        previewImage.removeAttribute('src');
+        emptyState.hidden = false;
+        previewState.hidden = true;
+        dropzone.classList.remove('has-file');
+        clearError();
+      }
+
+      function handleFile(file) {
+        clearError();
+        if (!file) {
+          resetSelection();
+          return;
+        }
+
+        const validTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+        const hasValidExt = /\.(png|jpe?g)$/i.test(file.name || '');
+        if (!validTypes.includes(file.type) && !(file.type === '' && hasValidExt)) {
+          resetSelection();
+          showError('err_invalid_type');
+          return;
+        }
+
+        const mimeType = file.type || (file.name && file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
+        const name = file.name || 'leaf.jpg';
+
+        // Snapshot bytes into memory immediately to avoid Chromium ERR_UPLOAD_FILE_CHANGED
+        // when files come from cloud drives, mobile content URIs, or drag-and-drop.
+        pendingReadPromise = file.arrayBuffer().then(function (buffer) {
+          selectedBlob = new Blob([buffer], { type: mimeType });
+          selectedFileName = name;
+
+          if (previewObjectUrl) {
+            URL.revokeObjectURL(previewObjectUrl);
+          }
+          previewObjectUrl = URL.createObjectURL(selectedBlob);
+          previewImage.src = previewObjectUrl;
+          fileNameEl.textContent = name;
+          fileSizeEl.textContent = formatBytes(selectedBlob.size);
+          emptyState.hidden = true;
+          previewState.hidden = false;
+          dropzone.classList.add('has-file');
+        }).catch(function () {
+          resetSelection();
+          showError('err_file_read');
+        });
+      }
+
+      fileInput.addEventListener('change', function () {
+        handleFile(fileInput.files && fileInput.files[0]);
+      });
+
+      clearBtn.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        resetSelection();
+      });
+
+      ['dragenter', 'dragover'].forEach(function (eventName) {
+        dropzone.addEventListener(eventName, function (event) {
+          event.preventDefault();
+          dropzone.classList.add('is-dragover');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(function (eventName) {
+        dropzone.addEventListener(eventName, function (event) {
+          event.preventDefault();
+          dropzone.classList.remove('is-dragover');
+        });
+      });
+
+      dropzone.addEventListener('drop', function (event) {
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (!files || !files.length) return;
+        handleFile(files[0]);
+      });
+
+      function setSubmittingState(submitting) {
+        isSubmitting = submitting;
+        submitBtn.disabled = submitting;
+        btnSpinner.hidden = !submitting;
+        btnLabel.textContent = submitting
+          ? getStrings().analyzing_btn
+          : getStrings().analyze_btn;
+      }
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        clearError();
+        if (serverErrorBanner) {
+          serverErrorBanner.hidden = true;
+          serverErrorText.textContent = '';
+        }
+
+        if (pendingReadPromise) {
+          await pendingReadPromise;
+        }
+
+        if (!selectedBlob) {
+          showError('err_no_file');
+          return;
+        }
+
+        const startedAt = Date.now();
+        setSubmittingState(true);
+        startLoading();
+
+        try {
+          const formData = new FormData();
+          formData.append('img', selectedBlob, selectedFileName);
+          formData.append('lang', currentLang);
+
+          const response = await fetch('/upload/', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'fetch' },
+            body: formData
+          });
+
+          const payload = await response.json();
+          const remaining = MIN_LOADING_MS - (Date.now() - startedAt);
+          if (remaining > 0) {
+            await new Promise(function (resolve) { setTimeout(resolve, remaining); });
+          }
+
+          if (!response.ok || !payload.ok) {
+            stopLoading();
+            showCustomError((payload && payload.error) || getStrings().err_upload_failed);
+            return;
+          }
+
+          predictionBundle = payload.prediction_bundle;
+          resultImage.src = payload.imagepath;
+          renderPredictionInLang(currentLang);
+          stopLoading();
+          resultCard.hidden = false;
+          uploadTitle.dataset.i18n = 'upload_title_another';
+          uploadTitle.textContent = getStrings().upload_title_another;
+          resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (err) {
+          const remaining = MIN_LOADING_MS - (Date.now() - startedAt);
+          if (remaining > 0) {
+            await new Promise(function (resolve) { setTimeout(resolve, remaining); });
+          }
+          stopLoading();
+          resultCard.hidden = true;
+          showError('err_upload_failed');
+        } finally {
+          setSubmittingState(false);
+        }
+      });
+
+      window.addEventListener('pageshow', function () {
+        stopLoading();
+        setSubmittingState(false);
+      });
+
+      if (scanAnotherBtn) {
+        scanAnotherBtn.addEventListener('click', function () {
+          setTimeout(function () {
+            fileInput.focus({ preventScroll: true });
+          }, 150);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
